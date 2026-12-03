@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finalizar Compra | Vertex Collision</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/checkout.css">
+</head>
+<body>
+    <header>
+        <h1>Vertex Collision</h1>
+        <nav>
+            <a href="index.html">Inicio</a>
+            <a href="catalogo.html">Catálogo</a>
+            <a href="carrito.html">Carrito</a>
+            <a href="login.html" id="nav-login">Iniciar Sesión</a>
+        </nav>
+    </header>
+
+    <main class="contenedor-checkout">
+        <div class="checkout-header">
+            <h2>Finalizar Compra</h2>
+            <a href="carrito.html" class="checkout-volver">← Volver al carrito</a>
+        </div>
+
+        <div id="checkout-alerta" class="checkout-alerta"></div>
+
+        <!-- Flujo principal de Checkout -->
+        <div id="checkout-contenido" class="checkout-grid">
+            <section>
+                <div class="checkout-card">
+                    <h3>1. Información del Cliente</h3>
+                    <div class="form-fila-doble">
+                        <div class="campo-checkout">
+                            <label for="chk-nombre">Nombre Completo</label>
+                            <input type="text" id="chk-nombre" readonly>
+                        </div>
+                        <div class="campo-checkout">
+                            <label for="chk-correo">Correo Electrónico</label>
+                            <input type="email" id="chk-correo" readonly>
+                        </div>
+                    </div>
+                    <div class="campo-checkout">
+                        <label for="chk-telefono">Teléfono de contacto</label>
+                        <input type="tel" id="chk-telefono" placeholder="10 dígitos" required>
+                    </div>
+                </div>
+
+                <div class="checkout-card">
+                    <h3>2. Dirección de Entrega</h3>
+
+                    <div id="bloque-direcciones-guardadas" class="campo-checkout" style="display: none;">
+                        <label for="chk-direccion-guardada">Usar una dirección guardada</label>
+                        <select id="chk-direccion-guardada">
+                            <option value="nueva">+ Registrar una nueva dirección</option>
+                        </select>
+                    </div>
+
+                    <div id="campos-nueva-direccion">
+                        <div class="campo-checkout">
+                            <label for="chk-calle">Calle, número y colonia</label>
+                            <input type="text" id="chk-calle" placeholder="Ej. Av. Sonora #145, Col. Centro" required>
+                        </div>
+                        <div class="form-fila-doble">
+                            <div class="campo-checkout">
+                                <label for="chk-ciudad">Ciudad y Estado</label>
+                                <input type="text" id="chk-ciudad" placeholder="Ej. Hermosillo, Sonora" required>
+                            </div>
+                            <div class="campo-checkout">
+                                <label for="chk-cp">Código Postal</label>
+                                <input type="text" id="chk-cp" maxlength="10" placeholder="Ej. 83000" required>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="checkout-card">
+                    <h3>3. Método de Envío</h3>
+                    <div id="lista-metodos-envio" class="lista-envios">
+                        <p style="color: #8b949e;">Cargando opciones de envío...</p>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="checkout-card">
+                <h3>Resumen de Compra</h3>
+                <div id="resumen-articulos">
+                    <p style="color: #8b949e;">Cargando artículos...</p>
+                </div>
+
+                <div class="totales-checkout">
+                    <div class="fila-total">
+                        <span>Subtotal</span>
+                        <span id="chk-subtotal">$0.00 MXN</span>
+                    </div>
+                    <div class="fila-total">
+                        <span>Envío (<span id="chk-envio-nombre">--</span>)</span>
+                        <span id="chk-envio-costo">$0.00 MXN</span>
+                    </div>
+                    <div class="fila-total gran-total">
+                        <span>Total a pagar</span>
+                        <span id="chk-total">$0.00 MXN</span>
+                    </div>
+                </div>
+
+                <div class="paypal-box">
+                    <p style="margin: 0 0 12px 0; font-size: 0.9rem; color: #8b949e;">
+                        Pago seguro con <strong>PayPal</strong>. Al completarse la transacción se generará tu pedido automáticamente.
+                    </p>
+                    <div id="paypal-button-container"></div>
+                    <p id="paypal-estado" style="margin-top: 12px; font-size: 0.9rem; color: #c9d1d9; text-align: center;"></p>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Confirmacion al terminar el pago -->
+        <section id="checkout-confirmacion" class="confirmacion-caja">
+            <h2 style="color: #3fb950; margin-top: 0;">¡Pago confirmado y pedido registrado!</h2>
+            <p style="color: #c9d1d9;">Gracias por tu compra en Vertex Collision. Tu inventario fue reservado y tu pedido ya está en proceso.</p>
+            <div id="confirmacion-detalles" class="confirmacion-detalles"></div>
+            <div class="confirmacion-acciones">
+                <a href="pedidos.html" class="btn-naranja">Ver Mis Pedidos</a>
+                <a href="catalogo.html" class="btn-borde">Seguir Comprando</a>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://www.paypal.com/sdk/js?client-id=BAApyfoRcoZObyOOc2pZtdQbuwLPZooZO-tSl7VebXHeYZ0l9ktgZdEO0M0GJ3qfOeYGp8kTWoKB1zlzTI&currency=MXN&intent=capture"></script>
+    <script src="js/db.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/checkout.js"></script>
+</body>
+</html>

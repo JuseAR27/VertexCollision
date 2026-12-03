@@ -11,23 +11,49 @@
     <header>
         <h1>Vertex Collision <span style="color: white; font-size: 1rem;">| Admin</span></h1>
         <nav>
+            <span id="admin-nombre-header" style="color: #ff5722; font-weight: 700; margin-right: 12px;"></span>
             <a href="index.html">Volver a la Tienda</a>
             <a href="#" id="btn-cerrar-sesion-admin">Cerrar Sesión</a>
         </nav>
     </header>
 
     <main class="contenedor-admin">
-        <!-- Menú lateral / superior para navegar en el admin -->
+        <!-- Menu lateral para navegar entre modulos administrativos -->
         <aside class="menu-admin">
-            <button class="tab-btn activo" data-target="seccion-productos">📦 Gestionar Productos</button>
-            <button class="tab-btn" data-target="seccion-pedidos">🛒 Consultar Pedidos</button>
-            <button class="tab-btn" data-target="seccion-usuarios">👥 Administrar Usuarios</button>
+            <button class="tab-btn activo" data-target="seccion-productos">📦 Gestionar Inventario</button>
+            <button class="tab-btn" data-target="seccion-pedidos">🛒 Gestionar Pedidos</button>
+            <button class="tab-btn" data-target="seccion-usuarios">👥 Gestionar Usuarios</button>
         </aside>
 
-        <!-- Área de contenido dinámico -->
+        <!-- Area de contenido dinamico -->
         <section class="contenido-admin">
-            
-            <!-- SECCIÓN: PRODUCTOS E INVENTARIO -->
+            <!-- Resumen general del panel -->
+            <div class="resumen-admin-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">Productos en Catálogo</span>
+                    <span class="kpi-valor" id="kpi-productos">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Stock Bajo (≤ 5)</span>
+                    <span class="kpi-valor" id="kpi-stock-bajo" style="color: #f85149;">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Pedidos Registrados</span>
+                    <span class="kpi-valor" id="kpi-pedidos">--</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Ingresos Totales</span>
+                    <span class="kpi-valor" id="kpi-ingresos" style="color: #3fb950;">$0.00</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Usuarios Activos</span>
+                    <span class="kpi-valor" id="kpi-usuarios">--</span>
+                </div>
+            </div>
+
+            <div id="admin-alerta" class="admin-alerta"></div>
+
+            <!-- PRODUCTOS E INVENTARIO -->
             <div id="seccion-productos" class="admin-panel activo">
                 <div class="panel-header-admin">
                     <h2>Inventario de Productos</h2>
@@ -38,40 +64,43 @@
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>Nombre</th>
+                                <th>Producto</th>
+                                <th>Categoría / Marca</th>
                                 <th>Precio</th>
                                 <th>Stock</th>
                                 <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-body-productos">
-                            <!-- Inyectado por JS -->
+                            <tr><td colspan="6" style="text-align: center;">Cargando inventario...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- SECCIÓN: PEDIDOS GLOBALES -->
+            <!-- PEDIDOS GLOBALES -->
             <div id="seccion-pedidos" class="admin-panel">
-                <h2>Todos los Pedidos</h2>
+                <h2>Gestión de Pedidos</h2>
                 <div class="tabla-responsiva">
                     <table class="tabla-admin">
                         <thead>
                             <tr>
                                 <th>Nº Pedido</th>
+                                <th>Cliente</th>
                                 <th>Fecha</th>
                                 <th>Total</th>
                                 <th>Estado</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-body-pedidos">
-                            <!-- Inyectado por JS -->
+                            <tr><td colspan="6" style="text-align: center;">Cargando pedidos...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- SECCIÓN: USUARIOS -->
+            <!-- USUARIOS -->
             <div id="seccion-usuarios" class="admin-panel">
                 <h2>Usuarios Registrados</h2>
                 <div class="tabla-responsiva">
@@ -83,79 +112,99 @@
                                 <th>Correo</th>
                                 <th>Teléfono</th>
                                 <th>Rol</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-body-usuarios">
-                            <!-- Inyectado por JS -->
+                            <tr><td colspan="7" style="text-align: center;">Cargando usuarios...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-
         </section>
     </main>
 
-    <!-- Modal para Agregar/Modificar Producto -->
+    <!-- Modal para Agregar / Modificar Producto -->
     <div id="modal-producto" class="modal-oculto">
         <div class="modal-contenido">
             <h3 id="modal-titulo">Agregar Producto</h3>
             <form id="form-admin-producto">
                 <input type="hidden" id="admin-prod-id">
-                
+
                 <div class="grupo-input">
-                    <label>Nombre del Producto</label>
+                    <label for="admin-prod-nombre">Nombre del Producto</label>
                     <input type="text" id="admin-prod-nombre" required>
                 </div>
-                
+
                 <div class="modal-grid">
                     <div class="grupo-input">
-                        <label>Precio (MXN)</label>
-                        <input type="number" step="0.01" id="admin-prod-precio" required>
+                        <label for="admin-prod-precio">Precio (MXN)</label>
+                        <input type="number" step="0.01" min="0" id="admin-prod-precio" required>
                     </div>
                     <div class="grupo-input">
-                        <label>Stock (Inventario)</label>
-                        <input type="number" id="admin-prod-stock" required>
+                        <label for="admin-prod-stock">Stock (Inventario)</label>
+                        <input type="number" min="0" id="admin-prod-stock" required>
                     </div>
                 </div>
 
                 <div class="modal-grid">
                     <div class="grupo-input">
-                        <label>Categoría</label>
-                        <input type="text" id="admin-prod-categoria" required>
+                        <label for="admin-prod-categoria">Categoría</label>
+                        <select id="admin-prod-categoria" required></select>
                     </div>
                     <div class="grupo-input">
-                        <label>Marca</label>
-                        <input type="text" id="admin-prod-marca" required>
+                        <label for="admin-prod-marca">Fabricante / Marca</label>
+                        <select id="admin-prod-marca" required></select>
+                    </div>
+                </div>
+
+                <div class="modal-grid">
+                    <div class="grupo-input">
+                        <label for="admin-prod-numero">Número de Parte (SKU)</label>
+                        <input type="text" id="admin-prod-numero" placeholder="Ej. VTX-COL-011">
+                    </div>
+                    <div class="grupo-input">
+                        <label for="admin-prod-imagen">Ruta de Imagen</label>
+                        <input type="text" id="admin-prod-imagen" placeholder="img/pieza.jpg">
                     </div>
                 </div>
 
                 <div class="grupo-input">
-                    <label>Número de Parte (SKU)</label>
-                    <input type="text" id="admin-prod-numero">
-                </div>
-
-                <div class="grupo-input">
-                    <label>Descripción</label>
+                    <label for="admin-prod-desc">Descripción</label>
                     <input type="text" id="admin-prod-desc">
                 </div>
 
                 <div class="modal-acciones">
                     <button type="button" id="btn-cancelar-modal" class="btn-secundario">Cancelar</button>
-                    <button type="submit" class="btn-primario-grande" style="margin-top:0;">Guardar</button>
+                    <button type="submit" class="btn-primario-grande" style="margin-top: 0;">Guardar</button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- Modal para Visualizar Detalle del Pedido -->
+    <div id="modal-detalle-pedido" class="modal-oculto">
+        <div class="modal-contenido" style="max-width: 620px;">
+            <h3 id="detalle-pedido-titulo">Detalle del Pedido</h3>
+            <div id="detalle-pedido-contenido"></div>
+            <div class="modal-acciones">
+                <button type="button" id="btn-cerrar-detalle-ped" class="btn-primario-grande" style="margin-top: 0;">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Modificar Estado del Pedido -->
     <div id="modal-pedido" class="modal-oculto">
         <div class="modal-contenido">
             <h3>Modificar Estado del Pedido</h3>
             <form id="form-admin-pedido">
                 <input type="hidden" id="admin-ped-id">
-                
+
                 <div class="grupo-input">
-                    <label>Estado actual del pedido</label>
+                    <label for="admin-ped-estado">Estado actual del pedido</label>
                     <select id="admin-ped-estado" required>
+                        <option value="Pendiente">Pendiente</option>
                         <option value="Procesado">Procesado</option>
                         <option value="Enviado">Enviado</option>
                         <option value="Entregado">Entregado</option>
@@ -165,7 +214,41 @@
 
                 <div class="modal-acciones">
                     <button type="button" id="btn-cancelar-modal-ped" class="btn-secundario">Cancelar</button>
-                    <button type="submit" class="btn-primario-grande" style="margin-top:0;">Actualizar Estado</button>
+                    <button type="submit" class="btn-primario-grande" style="margin-top: 0;">Actualizar Estado</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Administrar Rol y Estado de Usuario -->
+    <div id="modal-usuario" class="modal-oculto">
+        <div class="modal-contenido">
+            <h3>Administrar Cuenta de Usuario</h3>
+            <form id="form-admin-usuario">
+                <input type="hidden" id="admin-usr-id">
+
+                <div class="detalle-bloque" id="admin-usr-info"></div>
+
+                <div class="modal-grid">
+                    <div class="grupo-input">
+                        <label for="admin-usr-rol">Rol de la cuenta</label>
+                        <select id="admin-usr-rol" required>
+                            <option value="cliente">Cliente</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <div class="grupo-input">
+                        <label for="admin-usr-activo">Estado de la cuenta</label>
+                        <select id="admin-usr-activo" required>
+                            <option value="1">Activa</option>
+                            <option value="0">Desactivada</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="modal-acciones">
+                    <button type="button" id="btn-cancelar-modal-usr" class="btn-secundario">Cancelar</button>
+                    <button type="submit" class="btn-primario-grande" style="margin-top: 0;">Guardar Cambios</button>
                 </div>
             </form>
         </div>
