@@ -41,9 +41,8 @@ function buscarPorSelectoresOTexto(listaSelectores, textoInicial = '') {
 function rellenarVistaProducto(producto) {
   const hayStock = Number(producto.stock) > 0;
   const precioFormateado = `$${Number(producto.precio_unitario).toFixed(2)} MXN`;
-  const numeroParte = `${PREFIJO_PARTE}${String(producto.id_producto).padStart(3, '0')}`;
+  const numeroParte = producto.numero_parte || `${PREFIJO_PARTE}${String(producto.id_producto).padStart(3, '0')}`;
 
-  // Actualizar el título de la pestaña del navegador
   document.title = `${producto.nombre_producto} | Vertex Collision`;
 
   const breadCat = buscarPorSelectoresOTexto(
@@ -65,7 +64,6 @@ function rellenarVistaProducto(producto) {
     breadProd.textContent = producto.nombre_producto;
   }
 
-  // Actualizar Imagen principal
   const imgProducto = document.querySelector(
     '#img-producto, #prod-img, #producto-img, #imagen-producto, main img'
   );
@@ -74,7 +72,6 @@ function rellenarVistaProducto(producto) {
     imgProducto.alt = producto.nombre_producto;
   }
 
-  // Actualizar Nombre / Título del producto
   const elTitulo = buscarPorSelectoresOTexto(
     ['#prod-title', '#nombre-producto', '#titulo-producto', '#producto-nombre', 'main h1'],
     'Cargando producto'
@@ -83,7 +80,6 @@ function rellenarVistaProducto(producto) {
     elTitulo.textContent = producto.nombre_producto;
   }
 
-  // Actualizar Precio
   const elPrecio = buscarPorSelectoresOTexto(
     ['#prod-price', '#precio-producto', '#producto-precio', '.precio-producto', '.precio'],
     '$0.00'
@@ -92,53 +88,37 @@ function rellenarVistaProducto(producto) {
     elPrecio.textContent = precioFormateado;
   }
 
-  // Actualizar Descripción breve
   const elDescripcion = buscarPorSelectoresOTexto(
-    ['#prod-desc', '#descripcion-producto', '#producto-descripcion', '.descripcion-producto'],
+    ['#desc-producto', '#prod-desc', '#descripcion-producto', '#producto-descripcion', '.descripcion-producto'],
     'Descripción breve del producto'
   );
   if (elDescripcion) {
     elDescripcion.textContent = producto.descripcion;
   }
 
-  // Actualizar Garantía
-  const elGarantia = document.querySelector('#garantia, #prod-garantia, #spec-garantia');
+  // Garantía
+  const elGarantia = document.querySelector('#garantia-producto, #garantia, #prod-garantia, #spec-garantia');
   if (elGarantia) {
     elGarantia.textContent = elGarantia.textContent.includes('Garantía')
       ? `Garantía de ${MESES_GARANTIA}`
       : MESES_GARANTIA;
+  }
+
+  // Indicador de Stock
+  const elStockContenedor = document.querySelector('.stock-estado');
+  if (elStockContenedor) {
+    elStockContenedor.innerHTML = hayStock
+      ? `🟢 En stock - <span id="stock-producto">${producto.stock}</span> disponibles`
+      : `🔴 Agotado - <span id="stock-producto">0</span> disponibles`;
+    elStockContenedor.style.color = hayStock ? '' : '#f85149';
   } else {
-    const nodoGarantia = buscarPorSelectoresOTexto([], 'Garantía de');
-    if (nodoGarantia) {
-      nodoGarantia.textContent = `✔ Garantía de ${MESES_GARANTIA}`;
+    const elStock = document.querySelector('#stock-producto, #prod-stock, #producto-stock');
+    if (elStock) {
+      elStock.textContent = hayStock ? `${producto.stock}` : '0';
     }
   }
 
-  // Actualizar Indicador de Stock
-  const elStock = buscarPorSelectoresOTexto(
-    ['#prod-stock', '#stock-producto', '#producto-stock', '#estado-stock'],
-    'disponibles'
-  );
-  if (elStock) {
-    const textoEstado = hayStock
-      ? `En stock - ${producto.stock} disponibles`
-      : 'Agotado - 0 disponibles';
-
-    if (elStock.children.length > 0) {
-      const ultimoNodo = Array.from(elStock.childNodes).find(
-        (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
-      );
-      if (ultimoNodo) {
-        ultimoNodo.textContent = ` ${textoEstado}`;
-      } else {
-        elStock.lastElementChild.textContent = textoEstado;
-      }
-    } else {
-      elStock.textContent = textoEstado;
-    }
-  }
-
-  // Actualizar Especificaciones Técnicas: Marca y Número de parte
+  // Especificaciones tecnicas
   actualizarFilaEspecificacion(
     ['#spec-marca', '#marca-producto', '#producto-marca', '#ficha-marca'],
     'Marca',
@@ -151,31 +131,45 @@ function rellenarVistaProducto(producto) {
     numeroParte
   );
 
-  // Actualizar lista de Vehículos Compatibles
+  // Lista de vehiculos compatibles
   actualizarListaCompatibilidad(producto.compatibilidades);
 
-  // Conectar el botón "Agregar al carrito"
+  // Botón "Agregar al carrito"
   const btnAgregar =
-    document.querySelector('#prod-add-btn, #btn-add-cart, #btn-agregar-carrito, #btn-carrito') ||
+    document.querySelector('#btn-agregar-carrito, #prod-add-btn, #btn-add-cart, #btn-carrito') ||
     Array.from(document.querySelectorAll('main button')).find((b) =>
       b.textContent.toLowerCase().includes('carrito')
     );
 
   if (btnAgregar) {
+    btnAgregar.setAttribute('data-id', producto.id_producto);
     btnAgregar.disabled = !hayStock;
     btnAgregar.textContent = hayStock ? 'Agregar al carrito' : 'Sin existencia';
 
-    btnAgregar.onclick = (e) => {
+    btnAgregar.onclick = async (e) => {
       e.preventDefault();
-      VertexDB.agregarAlCarrito(producto, 1);
-      alert(`¡"${producto.nombre_producto}" se agregó a tu carrito!`);
+      if (!hayStock) return;
+
+      const textoOriginal = btnAgregar.textContent;
+      btnAgregar.disabled = true;
+      btnAgregar.textContent = 'Agregando...';
+
+      try {
+        await VertexDB.agregarAlCarrito(producto, 1);
+        btnAgregar.textContent = '¡Agregado al carrito!';
+        setTimeout(() => {
+          btnAgregar.textContent = textoOriginal;
+          btnAgregar.disabled = false;
+        }, 1200);
+      } catch (err) {
+        alert(err.message || 'No se pudo agregar el producto al carrito.');
+        btnAgregar.textContent = textoOriginal;
+        btnAgregar.disabled = false;
+      }
     };
   }
 }
 
-/**
- * Busca el campo de valor de una especificación técnica
- */
 function actualizarFilaEspecificacion(selectoresId, textoEtiqueta, valorNuevo) {
   for (const sel of selectoresId) {
     const el = document.querySelector(sel);
@@ -195,9 +189,6 @@ function actualizarFilaEspecificacion(selectoresId, textoEtiqueta, valorNuevo) {
   }
 }
 
-/**
- * Inserta los vehículos compatibles desde SQLite conservando el estilo de la lista original
- */
 function actualizarListaCompatibilidad(compatibilidades) {
   let contenedor = document.querySelector(
     '#spec-compatibilidad-list, #lista-compatibilidad, #compatibilidad-lista, #prod-compatibilidad, .lista-compatibilidad'
@@ -213,11 +204,7 @@ function actualizarListaCompatibilidad(compatibilidades) {
     }
   }
 
-  if (!contenedor) return;
-
-  if (!compatibilidades || compatibilidades.length === 0) {
-    return;
-  }
+  if (!contenedor || !compatibilidades || compatibilidades.length === 0) return;
 
   contenedor.innerHTML = compatibilidades
     .map(

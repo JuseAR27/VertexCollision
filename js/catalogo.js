@@ -1,7 +1,12 @@
 const SELECTORES_CATALOGO = {
   gridProductos: '#catalogoGrid, #contenedor-productos, #listaProductos, #productos-grid, .catalogo-grid, .productos-grid',
-  inputBusqueda: 'input[placeholder*="Busca"], #inputBuscar, #buscador, input[type="search"], input[type="text"]'
+  inputBusqueda: '#input-busqueda, input[placeholder*="Busca"], #inputBuscar, #buscador, input[type="search"], input[type="text"]'
 };
+
+let categoriasCache = [];
+let consultaCatalogoSeq = 0;
+let timerBusquedaCatalogo = null;
+let reiniciarFiltroAutoFn = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
@@ -13,12 +18,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     anio: '',
     motor: ''
   };
+
   asegurarContenedoresEnOrden();
-  await configurarCascadaVehiculos(estadoFiltro);
-  await renderizarBotonesCategorias(estadoFiltro);
+  await Promise.all([
+    configurarCascadaVehiculos(estadoFiltro),
+    cargarCategoriasCatalogo(estadoFiltro)
+  ]);
   configurarBuscadorTexto(estadoFiltro);
   await cargarProductosCatalogo(estadoFiltro);
 });
+
+function escaparHTML(texto) {
+  return String(texto ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function asegurarContenedoresEnOrden() {
   const main = document.querySelector('main') || document.body;
@@ -41,12 +58,15 @@ function asegurarContenedoresEnOrden() {
 }
 
 async function configurarCascadaVehiculos(estadoFiltro) {
-  const selects = Array.from(document.querySelectorAll('select'));
-  if (selects.length < 4) return;
+  const selMarca = document.getElementById('sel-marca');
+  const selModelo = document.getElementById('sel-modelo');
+  const selAnio = document.getElementById('sel-anio');
+  const selMotor = document.getElementById('sel-motor');
+  const btnLimpiarAuto = document.getElementById('btn-limpiar-filtros');
 
-  const [selMarca, selModelo, selAnio, selMotor] = selects;
+  if (!selMarca || !selModelo || !selAnio || !selMotor) return;
+
   let vehiculos = [];
-
   try {
     vehiculos = await VertexDB.obtenerVehiculos();
   } catch (err) {
@@ -56,22 +76,41 @@ async function configurarCascadaVehiculos(estadoFiltro) {
 
   const marcas = [...new Set(vehiculos.map((v) => v.nombre_marca))];
   selMarca.innerHTML = '<option value="">Selecciona</option>' +
-    marcas.map((m) => `<option value="${m}">${m}</option>`).join('');
+    marcas.map((m) => `<option value="${escaparHTML(m)}">${escaparHTML(m)}</option>`).join('');
   selMarca.disabled = false;
 
-  // Bloqueamos los selectores siguientes hasta que se elija el anterior
+  const actualizarVisibilidadLimpiar = () => {
+    if (!btnLimpiarAuto) return;
+    const hayFiltroAuto = Boolean(
+      selMarca.value || selModelo.value || selAnio.value || selMotor.value
+    );
+    btnLimpiarAuto.style.display = hayFiltroAuto ? 'inline-block' : 'none';
+  };
+
   const reiniciarSelect = (sel) => {
     sel.innerHTML = '<option value="">Selecciona</option>';
-    sel.disabled = true;
-    sel.removeAttribute('disabled');
+    sel.value = '';
     sel.disabled = true;
   };
 
+  const reiniciarCascada = () => {
+    selMarca.value = '';
+    reiniciarSelect(selModelo);
+    reiniciarSelect(selAnio);
+    reiniciarSelect(selMotor);
+    estadoFiltro.marca = '';
+    estadoFiltro.modelo = '';
+    estadoFiltro.anio = '';
+    estadoFiltro.motor = '';
+    actualizarVisibilidadLimpiar();
+  };
+
+  reiniciarFiltroAutoFn = reiniciarCascada;
   reiniciarSelect(selModelo);
   reiniciarSelect(selAnio);
   reiniciarSelect(selMotor);
+  actualizarVisibilidadLimpiar();
 
-  // Al elegir MARCA -> habilita MODELO
   selMarca.addEventListener('change', () => {
     const marca = selMarca.value;
     estadoFiltro.marca = marca;
@@ -84,6 +123,7 @@ async function configurarCascadaVehiculos(estadoFiltro) {
 
     if (!marca) {
       reiniciarSelect(selModelo);
+      actualizarVisibilidadLimpiar();
       return;
     }
 
@@ -92,12 +132,11 @@ async function configurarCascadaVehiculos(estadoFiltro) {
     )];
 
     selModelo.innerHTML = '<option value="">Selecciona</option>' +
-      modelos.map((mod) => `<option value="${mod}">${mod}</option>`).join('');
+      modelos.map((mod) => `<option value="${escaparHTML(mod)}">${escaparHTML(mod)}</option>`).join('');
     selModelo.disabled = false;
-    selModelo.removeAttribute('disabled');
+    actualizarVisibilidadLimpiar();
   });
 
-  // Al elegir MODELO -> habilita AÑO
   selModelo.addEventListener('change', () => {
     const marca = selMarca.value;
     const modelo = selModelo.value;
@@ -119,12 +158,10 @@ async function configurarCascadaVehiculos(estadoFiltro) {
     )];
 
     selAnio.innerHTML = '<option value="">Selecciona</option>' +
-      anios.map((a) => `<option value="${a}">${a}</option>`).join('');
+      anios.map((a) => `<option value="${escaparHTML(a)}">${escaparHTML(a)}</option>`).join('');
     selAnio.disabled = false;
-    selAnio.removeAttribute('disabled');
   });
 
-  // Al elegir AÑO -> habilita MOTOR
   selAnio.addEventListener('change', () => {
     const marca = selMarca.value;
     const modelo = selModelo.value;
@@ -148,19 +185,16 @@ async function configurarCascadaVehiculos(estadoFiltro) {
     )];
 
     selMotor.innerHTML = '<option value="">Selecciona</option>' +
-      motores.map((mot) => `<option value="${mot}">${mot}</option>`).join('');
+      motores.map((mot) => `<option value="${escaparHTML(mot)}">${escaparHTML(mot)}</option>`).join('');
     selMotor.disabled = false;
-    selMotor.removeAttribute('disabled');
   });
 
-  // Al elegir MOTOR -> guarda valor
   selMotor.addEventListener('change', () => {
     estadoFiltro.motor = selMotor.value;
   });
 
   // Botón "Buscar piezas"
-  const botones = Array.from(document.querySelectorAll('button'));
-  const btnBuscar = botones.find((b) => b.textContent.toLowerCase().includes('buscar'));
+  const btnBuscar = document.getElementById('btn-buscar-piezas');
   if (btnBuscar) {
     btnBuscar.disabled = false;
     btnBuscar.style.cursor = 'pointer';
@@ -170,47 +204,61 @@ async function configurarCascadaVehiculos(estadoFiltro) {
       estadoFiltro.modelo = selModelo.value;
       estadoFiltro.anio = selAnio.value;
       estadoFiltro.motor = selMotor.value;
+      actualizarVisibilidadLimpiar();
+      cargarProductosCatalogo(estadoFiltro);
+    });
+  }
+
+  // Botón "Limpiar filtro de auto"
+  if (btnLimpiarAuto) {
+    btnLimpiarAuto.addEventListener('click', (e) => {
+      e.preventDefault();
+      reiniciarCascada();
       cargarProductosCatalogo(estadoFiltro);
     });
   }
 }
 
 /**
- * Renderiza las categorías en la barra superior
+ * Consulta categorías una sola vez y las guarda en cache
  */
-async function renderizarBotonesCategorias(estadoFiltro) {
+async function cargarCategoriasCatalogo(estadoFiltro) {
   try {
-    const categorias = await VertexDB.obtenerCategorias();
-    const barra = document.getElementById('barra-categorias-catalogo');
-    if (!barra) return;
-
-    barra.innerHTML = [
-      `<span style="color: #8b949e; font-size: 0.9rem; font-weight: bold; margin-right: 6px;">Categorías:</span>`,
-      `<button type="button" data-cat="todas" style="padding: 8px 16px; border-radius: 20px; border: 1px solid ${estadoFiltro.categoria === 'todas' ? '#ff5722' : '#30363d'}; background: ${estadoFiltro.categoria === 'todas' ? '#ff5722' : '#161b22'}; color: #fff; cursor: pointer; font-weight: 600;">Todas</button>`,
-      ...categorias.map((c) => {
-        const esActiva = String(estadoFiltro.categoria) === String(c.id_categoria);
-        return `
-          <button type="button" data-cat="${c.id_categoria}" style="padding: 8px 16px; border-radius: 20px; border: 1px solid ${esActiva ? '#ff5722' : '#30363d'}; background: ${esActiva ? '#ff5722' : '#161b22'}; color: #fff; cursor: pointer; font-weight: 600;">
-            ${c.nombre_categoria}
-          </button>
-        `;
-      })
-    ].join('');
-
-    barra.querySelectorAll('button[data-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        estadoFiltro.categoria = btn.getAttribute('data-cat');
-        renderizarBotonesCategorias(estadoFiltro);
-        cargarProductosCatalogo(estadoFiltro);
-      });
-    });
+    categoriasCache = await VertexDB.obtenerCategorias();
+    renderizarBotonesCategorias(estadoFiltro);
   } catch (err) {
     console.error('Error al mostrar categorías:', err);
   }
 }
 
+function renderizarBotonesCategorias(estadoFiltro) {
+  const barra = document.getElementById('barra-categorias-catalogo');
+  if (!barra) return;
+
+  barra.innerHTML = [
+    '<span style="color: #8b949e; font-size: 0.9rem; font-weight: bold; margin-right: 6px;">Categorías:</span>',
+    `<button type="button" data-cat="todas" style="padding: 8px 16px; border-radius: 20px; border: 1px solid ${estadoFiltro.categoria === 'todas' ? '#ff5722' : '#30363d'}; background: ${estadoFiltro.categoria === 'todas' ? '#ff5722' : '#161b22'}; color: #fff; cursor: pointer; font-weight: 600;">Todas</button>`,
+    ...categoriasCache.map((c) => {
+      const esActiva = String(estadoFiltro.categoria) === String(c.id_categoria);
+      return `
+        <button type="button" data-cat="${c.id_categoria}" style="padding: 8px 16px; border-radius: 20px; border: 1px solid ${esActiva ? '#ff5722' : '#30363d'}; background: ${esActiva ? '#ff5722' : '#161b22'}; color: #fff; cursor: pointer; font-weight: 600;">
+          ${escaparHTML(c.nombre_categoria)}
+        </button>
+      `;
+    })
+  ].join('');
+
+  barra.querySelectorAll('button[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      estadoFiltro.categoria = btn.getAttribute('data-cat');
+      renderizarBotonesCategorias(estadoFiltro);
+      cargarProductosCatalogo(estadoFiltro);
+    });
+  });
+}
+
 /**
- * Conecta el buscador de texto con la consulta al servidor
+ * Evita peticiones por cada tecla al buscar
  */
 function configurarBuscadorTexto(estadoFiltro) {
   const input = document.querySelector(SELECTORES_CATALOGO.inputBusqueda);
@@ -220,19 +268,27 @@ function configurarBuscadorTexto(estadoFiltro) {
 
   input.addEventListener('input', (e) => {
     estadoFiltro.buscar = e.target.value;
-    cargarProductosCatalogo(estadoFiltro);
+    clearTimeout(timerBusquedaCatalogo);
+    timerBusquedaCatalogo = setTimeout(() => {
+      cargarProductosCatalogo(estadoFiltro);
+    }, 250);
   });
 }
 
 /**
- * Dibuja las tarjetas de productos en el catálogo
+ * Dibuja las tarjetas de productos en el catalogo
  */
 async function cargarProductosCatalogo(estadoFiltro) {
   const grid = document.querySelector(SELECTORES_CATALOGO.gridProductos);
   if (!grid) return;
 
+  const seqActual = ++consultaCatalogoSeq;
+
   try {
     const productos = await VertexDB.obtenerProductos(estadoFiltro);
+
+    // Descarta respuestas viejas si ya se disparó una busqueda mas reciente
+    if (seqActual !== consultaCatalogoSeq) return;
 
     if (productos.length === 0) {
       grid.innerHTML = `
@@ -244,7 +300,14 @@ async function cargarProductosCatalogo(estadoFiltro) {
         </div>
       `;
       document.getElementById('btnRestablecerCatalogo')?.addEventListener('click', () => {
-        window.location.href = 'catalogo.html';
+        estadoFiltro.buscar = '';
+        estadoFiltro.categoria = 'todas';
+        const input = document.querySelector(SELECTORES_CATALOGO.inputBusqueda);
+        if (input) input.value = '';
+        if (typeof reiniciarFiltroAutoFn === 'function') reiniciarFiltroAutoFn();
+        window.history.replaceState({}, '', 'catalogo.html');
+        renderizarBotonesCategorias(estadoFiltro);
+        cargarProductosCatalogo(estadoFiltro);
       });
       return;
     }
@@ -252,12 +315,12 @@ async function cargarProductosCatalogo(estadoFiltro) {
     grid.innerHTML = productos.map((prod) => `
       <article class="producto-card product-card" style="background: #161b22; border: 1px solid #262c36; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; color: #f0f6fc;">
         <div>
-          <img src="${prod.imagen}" alt="${prod.nombre_producto}" style="width: 100%; height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; background: #fff;">
+          <img src="${escaparHTML(prod.imagen)}" alt="${escaparHTML(prod.nombre_producto)}" style="width: 100%; height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; background: #fff;">
           <span style="font-size: 0.78rem; color: #ff5722; font-weight: bold; text-transform: uppercase;">
-            ${prod.nombre_categoria} | ${prod.nombre_fabricante}
+            ${escaparHTML(prod.nombre_categoria)} | ${escaparHTML(prod.nombre_fabricante)}
           </span>
-          <h3 style="margin: 8px 0; font-size: 1.1rem; color: #fff;">${prod.nombre_producto}</h3>
-          <p style="font-size: 0.9rem; color: #8b949e; margin-bottom: 12px;">${prod.descripcion}</p>
+          <h3 style="margin: 8px 0; font-size: 1.1rem; color: #fff;">${escaparHTML(prod.nombre_producto)}</h3>
+          <p style="font-size: 0.9rem; color: #8b949e; margin-bottom: 12px;">${escaparHTML(prod.descripcion)}</p>
         </div>
         <div>
           <p style="font-size: 1.25rem; font-weight: bold; color: #ffffff; margin: 8px 0;">$${Number(prod.precio_unitario).toFixed(2)} MXN</p>
@@ -271,6 +334,7 @@ async function cargarProductosCatalogo(estadoFiltro) {
       </article>
     `).join('');
   } catch (err) {
-    grid.innerHTML = `<p style="color: #f85149;">Error al cargar productos: ${err.message}</p>`;
+    if (seqActual !== consultaCatalogoSeq) return;
+    grid.innerHTML = `<p style="color: #f85149;">Error al cargar productos: ${escaparHTML(err.message)}</p>`;
   }
 }

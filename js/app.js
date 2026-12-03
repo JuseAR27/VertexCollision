@@ -1,12 +1,21 @@
 const MOSTRAR_SOLO_PRIMER_NOMBRE = false;
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   if (window.VertexDB && typeof VertexDB.init === 'function') {
     VertexDB.init();
   }
 
   actualizarBarraNavegacion();
   actualizarContadorCarrito();
+
+  // Sincroniza el contador del carrito con SQLite si hay sesión activa
+  if (window.VertexDB && VertexDB.obtenerSesionActual() && typeof VertexDB.obtenerCarritoAPI === 'function') {
+    try {
+      await VertexDB.obtenerCarritoAPI();
+    } catch (err) {
+      console.warn('No se pudo sincronizar el carrito desde el servidor:', err.message);
+    }
+  }
 });
 
 function actualizarBarraNavegacion() {
@@ -24,6 +33,7 @@ function actualizarBarraNavegacion() {
 
   document.getElementById('nav-btn-logout')?.remove();
   document.getElementById('nav-link-admin')?.remove();
+  document.getElementById('nav-link-pedidos')?.remove();
 
   // El usuario tiene una sesión iniciada
   if (usuario) {
@@ -31,6 +41,18 @@ function actualizarBarraNavegacion() {
     const textoMostrar = MOSTRAR_SOLO_PRIMER_NOMBRE
       ? nombreCompleto.split(' ')[0]
       : nombreCompleto;
+
+    if (!nav.querySelector('a[href*="pedidos.html"]')) {
+      const linkPedidos = document.createElement('a');
+      linkPedidos.id = 'nav-link-pedidos';
+      linkPedidos.href = 'pedidos.html';
+      linkPedidos.textContent = 'Mis Pedidos';
+      if (enlaceUsuario && enlaceUsuario.parentNode === nav) {
+        nav.insertBefore(linkPedidos, enlaceUsuario);
+      } else {
+        nav.appendChild(linkPedidos);
+      }
+    }
 
     if (enlaceUsuario) {
       enlaceUsuario.textContent = `${textoMostrar}`;
@@ -104,7 +126,10 @@ function actualizarContadorCarrito() {
   if (!enlaceCarrito) return;
 
   const carrito = VertexDB.obtenerCarrito();
-  const totalUnidades = carrito.reduce((acum, item) => acum + (Number(item.cantidad) || 1), 0);
+  const totalUnidades = carrito.reduce((acum, item) => {
+    const cantidad = Number(item.cantidad);
+    return acum + (Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 0);
+  }, 0);
 
   enlaceCarrito.textContent = totalUnidades > 0 ? `Carrito (${totalUnidades})` : 'Carrito';
 }

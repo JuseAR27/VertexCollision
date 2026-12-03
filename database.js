@@ -13,6 +13,36 @@ const db = new sqlite3.Database(dbPath, (err) => {
   }
 });
 
+function asegurarColumna(tabla, columna, definicion) {
+  db.all(`PRAGMA table_info(${tabla})`, [], (err, columnas) => {
+    if (err || !columnas) return;
+    const existe = columnas.some((col) => col.name === columna);
+    if (!existe) {
+      db.run(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`, (alterErr) => {
+        if (alterErr) {
+          console.error(`Error al agregar ${columna} en ${tabla}:`, alterErr.message);
+        } else {
+          console.log(`Migración aplicada: ${tabla}.${columna}`);
+        }
+      });
+    }
+  });
+}
+
+function aplicarMigraciones() {
+  asegurarColumna('USUARIO', 'activo', 'TINYINT(1) NOT NULL DEFAULT 1');
+  asegurarColumna('PRODUCTO', 'numero_parte', 'VARCHAR(50)');
+  asegurarColumna('PEDIDO', 'referencia_pago', 'VARCHAR(150)');
+  asegurarColumna('PEDIDO', 'estado_pago', "VARCHAR(50) NOT NULL DEFAULT 'Pagado'");
+
+  // Garantiza que PayPal exista como método de pago incluso en bases ya creadas
+  db.get("SELECT id_metodo_pago FROM METODO_PAGO WHERE LOWER(nombre) = 'paypal'", [], (err, row) => {
+    if (!err && !row) {
+      db.run("INSERT INTO METODO_PAGO (nombre, activo) VALUES ('PayPal', 1)");
+    }
+  });
+}
+
 function inicializarBaseDeDatos() {
   db.serialize(() => {
     db.run('PRAGMA foreign_keys = ON;');
@@ -64,6 +94,7 @@ function inicializarBaseDeDatos() {
       precio_unitario DECIMAL(10,2) NOT NULL,
       stock INTEGER NOT NULL DEFAULT 0,
       imagen VARCHAR(255) DEFAULT 'img/pieza.jpg',
+      numero_parte VARCHAR(50),
       FOREIGN KEY (id_categoria) REFERENCES CATEGORIA(id_categoria),
       FOREIGN KEY (id_marca_producto) REFERENCES MARCA_PRODUCTO(id_marca_producto)
     )`);
@@ -83,7 +114,8 @@ function inicializarBaseDeDatos() {
       id_usuario INTEGER PRIMARY KEY AUTOINCREMENT,
       nombre_completo VARCHAR(150) NOT NULL,
       correo VARCHAR(100) NOT NULL UNIQUE,
-      contrasena VARCHAR(255) NOT NULL
+      contrasena VARCHAR(255) NOT NULL,
+      activo TINYINT(1) NOT NULL DEFAULT 1
     )`);
 
     // 9. Tabla ADMINISTRADOR
@@ -153,6 +185,8 @@ function inicializarBaseDeDatos() {
       fecha_pedido DATETIME DEFAULT CURRENT_TIMESTAMP,
       total_pagado DECIMAL(10,2) NOT NULL,
       estado_pedido VARCHAR(50) NOT NULL DEFAULT 'Pendiente',
+      referencia_pago VARCHAR(150),
+      estado_pago VARCHAR(50) NOT NULL DEFAULT 'Pagado',
       FOREIGN KEY (id_usuario) REFERENCES CLIENTE(id_usuario),
       FOREIGN KEY (id_metodo_pago) REFERENCES METODO_PAGO(id_metodo_pago),
       FOREIGN KEY (id_metodo_envio) REFERENCES METODO_ENVIO(id_metodo_envio),
@@ -175,6 +209,7 @@ function inicializarBaseDeDatos() {
         insertarDatosSemilla();
       } else {
         console.log('Base de datos lista con', row ? row.total : 0, 'productos.');
+        aplicarMigraciones();
       }
     });
   });
@@ -221,21 +256,21 @@ function insertarDatosSemilla() {
 
     // Insertar los productos destacados
     const productos = [
-      [1, 1, 2, 'Fascia Delantera Nissan Versa', 'Fascia delantera lista para pintar con acabado primer.', 1850.00, 12, 'img/Fascia-Delantera-Nissan-Versa.webp'],
-      [2, 1, 2, 'Fascia Trasera Chevrolet Aveo', 'Fascia trasera de poliuretano de alta resistencia.', 1690.00, 8, 'img/Fascia-Trasera-Chevrolet-Aveo.webp'],
-      [3, 2, 1, 'Faro Principal Derecho LED Corolla', 'Faro óptico derecho con proyector de alta luminosidad.', 2450.00, 6, 'img/Faro-Principal-Derecho-LED-Corolla.webp'],
-      [4, 2, 3, 'Juego de Calaveras Traseras Versa', 'Par de calaveras exteriores con arnés incluido.', 1920.00, 10, 'img/Juego-de-Calaveras-Traseras-Versa.webp'],
-      [5, 3, 4, 'Cofre Delantero Acero Reforzado', 'Cofre estampado en lámina calibre OEM anticorrosión.', 3400.00, 4, 'img/pieza.jpg'],
-      [6, 3, 2, 'Salpicadera Izquierda con Orificio', 'Salpicadera lateral delantera lado conductor.', 1150.00, 15, 'img/Salpicadera-Izquierda-con-Orificio.webp'],
-      [7, 4, 2, 'Parrilla Central Cromada con Moldura', 'Parrilla frontal de plástico ABS con filos cromados.', 980.00, 20, 'img/Parrilla-Central-Cromada-con-Moldura.webp'],
-      [8, 4, 1, 'Radiador de Aluminio Soldado', 'Radiador de enfriamiento para transmisión automática y manual.', 2100.00, 7, 'img/Radiador-de-Aluminio-Soldado.webp'],
-      [9, 1, 4, 'Alma de Acero para Defensa Delantera', 'Refuerzo estructural interior contra colisión frontal.', 1540.00, 9, 'img/Alma-de-Acero-para-Defensa-Delantera.webp'],
-      [10, 2, 3, 'Kit Faros de Niebla con Rejillas', 'Incluye par de faros de halógeno, biseles y cableado.', 1280.00, 14, 'img/Kit-Faros-de-Niebla-con-Rejillas.webp']
+      [1, 1, 2, 'Fascia Delantera Nissan Versa', 'Fascia delantera lista para pintar con acabado primer.', 1850.00, 12, 'img/Fascia-Delantera-Nissan-Versa.webp', 'VTX-COL-001'],
+      [2, 1, 2, 'Fascia Trasera Chevrolet Aveo', 'Fascia trasera de poliuretano de alta resistencia.', 1690.00, 8, 'img/Fascia-Trasera-Chevrolet-Aveo.webp', 'VTX-COL-002'],
+      [3, 2, 1, 'Faro Principal Derecho LED Corolla', 'Faro óptico derecho con proyector de alta luminosidad.', 2450.00, 6, 'img/Faro-Principal-Derecho-LED-Corolla.webp', 'VTX-COL-003'],
+      [4, 2, 3, 'Juego de Calaveras Traseras Versa', 'Par de calaveras exteriores con arnés incluido.', 1920.00, 10, 'img/Juego-de-Calaveras-Traseras-Versa.webp', 'VTX-COL-004'],
+      [5, 3, 4, 'Cofre Delantero Acero Reforzado', 'Cofre estampado en lámina calibre OEM anticorrosión.', 3400.00, 4, 'img/pieza.jpg', 'VTX-COL-005'],
+      [6, 3, 2, 'Salpicadera Izquierda con Orificio', 'Salpicadera lateral delantera lado conductor.', 1150.00, 15, 'img/Salpicadera-Izquierda-con-Orificio.webp', 'VTX-COL-006'],
+      [7, 4, 2, 'Parrilla Central Cromada con Moldura', 'Parrilla frontal de plástico ABS con filos cromados.', 980.00, 20, 'img/Parrilla-Central-Cromada-con-Moldura.webp', 'VTX-COL-007'],
+      [8, 4, 1, 'Radiador de Aluminio Soldado', 'Radiador de enfriamiento para transmisión automática y manual.', 2100.00, 7, 'img/Radiador-de-Aluminio-Soldado.webp', 'VTX-COL-008'],
+      [9, 1, 4, 'Alma de Acero para Defensa Delantera', 'Refuerzo estructural interior contra colisión frontal.', 1540.00, 9, 'img/Alma-de-Acero-para-Defensa-Delantera.webp', 'VTX-COL-009'],
+      [10, 2, 3, 'Kit Faros de Niebla con Rejillas', 'Incluye par de faros de halógeno, biseles y cableado.', 1280.00, 14, 'img/Kit-Faros-de-Niebla-con-Rejillas.webp', 'VTX-COL-010']
     ];
 
     const stmtProducto = db.prepare(`
-      INSERT INTO PRODUCTO (id_producto, id_categoria, id_marca_producto, nombre_producto, descripcion, precio_unitario, stock, imagen)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO PRODUCTO (id_producto, id_categoria, id_marca_producto, nombre_producto, descripcion, precio_unitario, stock, imagen, numero_parte)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const stmtCompatibilidad = db.prepare(`
@@ -254,20 +289,20 @@ function insertarDatosSemilla() {
     stmtCompatibilidad.finalize();
 
     // Insertar 3 Usuarios iniciales
-    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena) VALUES (1, 'Admin Vertex', 'admin@vertex.com', 'admin123')");
+    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena, activo) VALUES (1, 'Admin Vertex', 'admin@vertex.com', 'admin123', 1)");
     db.run("INSERT INTO ADMINISTRADOR (id_usuario, rol_permiso) VALUES (1, 'SUPERADMIN')");
 
-    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena) VALUES (2, 'Carlos Mendoza', 'carlos@correo.com', 'cliente123')");
+    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena, activo) VALUES (2, 'Carlos Mendoza', 'carlos@correo.com', 'cliente123', 1)");
     db.run("INSERT INTO CLIENTE (id_usuario, telefono) VALUES (2, '6311234567')");
     db.run("INSERT INTO CARRITO (id_usuario) VALUES (2)");
 
-    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena) VALUES (3, 'Laura Gómez', 'laura@correo.com', 'cliente123')");
+    db.run("INSERT INTO USUARIO (id_usuario, nombre_completo, correo, contrasena, activo) VALUES (3, 'Laura Gómez', 'laura@correo.com', 'cliente123', 1)");
     db.run("INSERT INTO CLIENTE (id_usuario, telefono) VALUES (3, '6319876543')");
     db.run("INSERT INTO CARRITO (id_usuario) VALUES (3)");
 
     // Insertar Métodos de Envío y Pago
     db.run("INSERT INTO METODO_ENVIO (nombre, costo_adicional, activo) VALUES ('Envío Estándar', 150.00, 1), ('Envío Express', 290.00, 1)");
-    db.run("INSERT INTO METODO_PAGO (nombre, activo) VALUES ('Tarjeta de Crédito / Débito', 1), ('Transferencia SPEI', 1)", (err) => {
+    db.run("INSERT INTO METODO_PAGO (nombre, activo) VALUES ('PayPal', 1), ('Tarjeta de Crédito / Débito', 1), ('Transferencia SPEI', 1)", (err) => {
       if (!err) {
         console.log('¡Datos iniciales insertados correctamente en SQLite!');
       }

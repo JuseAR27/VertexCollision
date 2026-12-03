@@ -6,6 +6,133 @@
     gap: 30px;
 }
 
+.resumen-admin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.kpi-card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.kpi-label {
+    display: block;
+    font-size: 0.82rem;
+    color: #8b949e;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.kpi-valor {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.admin-alerta {
+    display: none;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.stock-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-stock-mini {
+    background: #21262d;
+    border: 1px solid #30363d;
+    color: #f0f6fc;
+    border-radius: 5px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.btn-stock-mini:hover {
+    border-color: #ff5722;
+    color: #ff5722;
+}
+
+.acciones-fila {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-ver-detalle {
+    background: #21262d;
+    color: #f0f6fc;
+    border: 1px solid #30363d;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.btn-ver-detalle:hover {
+    border-color: #58a6ff;
+    color: #58a6ff;
+}
+
+.badge-activo {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(63, 185, 80, 0.16);
+    color: #3fb950;
+}
+
+.badge-inactivo {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(248, 81, 73, 0.16);
+    color: #f85149;
+}
+
+.detalle-bloque {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    font-size: 0.92rem;
+    color: #c9d1d9;
+}
+
+.detalle-bloque p {
+    margin: 5px 0;
+}
+
+.detalle-lista {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.detalle-lista li {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid #262c36;
+}
+
 /* Menú lateral (Tabs) */
 .menu-admin {
     width: 250px;
